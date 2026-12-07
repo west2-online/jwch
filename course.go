@@ -17,7 +17,6 @@ limitations under the License.
 package jwch
 
 import (
-	"fmt"
 	"regexp"
 	"sort"
 	"strconv"
@@ -255,11 +254,12 @@ func (s *Student) GetSemesterCourses(term, viewState, eventValidation string) ([
 		/*
 			2026年06月26日14:00-18:00旗山东3-106
 			2024年12月10日14:00-16:00铜盘科报厅B
+
+			（corner case 如下，直接兜底返回原始值，尽量不报错）
 			截至2024年06月11日12:00【提交论文或报告等】
 		*/
 		rawExamTime := strings.TrimSpace(htmlquery.InnerText(info[9]))
 		examTimePattern := regexp.MustCompile(`^(\d{4}年\d{1,2}月\d{1,2}日)\s*(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})\s*(.*)$`)
-		examTimeDeadlinePattern := regexp.MustCompile(`^截至\d{4}年\d{1,2}月\d{1,2}日\s*\d{1,2}:\d{2}\s*【提交论文或报告等】$`)
 		var examTime *ExamTime
 		if rawExamTime != "" {
 			if matches := examTimePattern.FindStringSubmatch(rawExamTime); len(matches) >= 4 {
@@ -268,12 +268,10 @@ func (s *Student) GetSemesterCourses(term, viewState, eventValidation string) ([
 					Time:     strings.ReplaceAll(matches[2], " ", ""),
 					Location: strings.TrimSpace(matches[3]),
 				}
-			} else if examTimeDeadlinePattern.MatchString(rawExamTime) {
+			} else {
 				examTime = &ExamTime{
 					Location: rawExamTime,
 				}
-			} else {
-				return nil, errno.HTMLParseError.WithMessage(fmt.Sprintf("get exam time failed: %q", rawExamTime))
 			}
 		}
 
