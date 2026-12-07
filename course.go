@@ -254,21 +254,24 @@ func (s *Student) GetSemesterCourses(term, viewState, eventValidation string) ([
 		/*
 			2026年06月26日14:00-18:00旗山东3-106
 			2024年12月10日14:00-16:00铜盘科报厅B
+
+			（corner case 如下，直接兜底返回原始值，尽量不报错）
+			截至2024年06月11日12:00【提交论文或报告等】
 		*/
 		rawExamTime := strings.TrimSpace(htmlquery.InnerText(info[9]))
 		examTimePattern := regexp.MustCompile(`^(\d{4}年\d{1,2}月\d{1,2}日)\s*(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})\s*(.*)$`)
 		var examTime *ExamTime
 		if rawExamTime != "" {
-			matches := examTimePattern.FindStringSubmatch(rawExamTime)
-
-			if len(matches) < 4 {
-				return nil, errno.HTMLParseError.WithMessage("get exam time failed")
-			}
-
-			examTime = &ExamTime{
-				Date:     matches[1],
-				Time:     strings.ReplaceAll(matches[2], " ", ""),
-				Location: strings.TrimSpace(matches[3]),
+			if matches := examTimePattern.FindStringSubmatch(rawExamTime); len(matches) >= 4 {
+				examTime = &ExamTime{
+					Date:     matches[1],
+					Time:     strings.ReplaceAll(matches[2], " ", ""),
+					Location: strings.TrimSpace(matches[3]),
+				}
+			} else {
+				examTime = &ExamTime{
+					Location: rawExamTime,
+				}
 			}
 		}
 
