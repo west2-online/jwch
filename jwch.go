@@ -102,11 +102,15 @@ func (s *Student) GetWithIdentifier(url string) (*html.Node, error) {
 		// 由于评议在重定向后的页面上，所以我们需要处理重定向
 		if resp != nil && resp.StatusCode() == 302 {
 			redirectURL := resp.Header().Get("Location")
-			// 再次访问重定向后的URL(带prefix)
+			// 会话过期时教务处会直接 302 到 https://jwcjwxt2.fzu.edu.cn:82/error.asp?id=300
+			if strings.Contains(redirectURL, "error.asp") {
+				return nil, errno.CookieError
+			}
+			// 再次访问重定向后的URL（兼容绝对 URL 和相对路径）
 			respRedirected, errRedirected := s.NewRequest().
 				SetHeader("Referer", constants.JwchReferer).
 				SetQueryParam("id", s.Identifier).
-				Get(constants.JwchPrefix + redirectURL)
+				Get(resolveRedirectURL(redirectURL))
 
 			if errRedirected != nil {
 				// 仅二次仍触发 302 重定向才视为会话过期，其余归为网络错误并保留 errRedirected
@@ -133,12 +137,16 @@ func (s *Student) PostWithIdentifier(url string, formData map[string]string) (*h
 		// 由于评议在重定向后的页面上，所以我们需要处理重定向
 		if resp != nil && resp.StatusCode() == 302 {
 			redirectURL := resp.Header().Get("Location")
-			// 再次访问重定向后的URL(带prefix)
+			// 会话过期时教务处会直接 302 到 error.asp（如 https://jwcjwxt2.fzu.edu.cn:82/error.asp?id=300）
+			if strings.Contains(redirectURL, "error.asp") {
+				return nil, errno.CookieError
+			}
+			// 再次访问重定向后的URL（兼容绝对 URL 和相对路径）
 			respRedirected, errRedirected := s.NewRequest().
 				SetHeader("Referer", constants.JwchReferer).
 				SetQueryParam("id", s.Identifier).
 				// 这里不确定应该Get还是Post，但目前Post Method没有会被评议卡的
-				Get(constants.JwchPrefix + redirectURL)
+				Get(resolveRedirectURL(redirectURL))
 
 			if errRedirected != nil {
 				// 仅二次仍触发 302 重定向才视为会话过期，其余归为网络错误并保留 errRedirected
@@ -173,6 +181,13 @@ func GetValidateCode(image string) (string, error) {
 		return "", errno.HTTPQueryError.WithErr(err)
 	}
 	return code.Message, nil
+}
+
+func resolveRedirectURL(redirectURL string) string {
+	if strings.HasPrefix(redirectURL, "http://") || strings.HasPrefix(redirectURL, "https://") {
+		return redirectURL
+	}
+	return constants.JwchPrefix + redirectURL
 }
 
 func parseJwchResponse(body []byte) (*html.Node, error) {
