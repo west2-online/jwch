@@ -109,11 +109,15 @@ func (s *Student) GetWithIdentifier(url string) (*html.Node, error) {
 				Get(constants.JwchPrefix + redirectURL)
 
 			if errRedirected != nil {
-				return nil, errno.CookieError
+				// 仅二次仍触发 302 重定向才视为会话过期，其余归为网络错误并保留 errRedirected
+				if respRedirected != nil && respRedirected.StatusCode() == 302 {
+					return nil, errno.CookieError
+				}
+				return nil, errno.JwchNetworkError.WithErr(errRedirected)
 			}
 			return parseJwchResponse(respRedirected.Body())
 		}
-		return nil, errno.CookieError
+		return nil, errno.JwchNetworkError.WithErr(err)
 	}
 
 	return parseJwchResponse(resp.Body())
@@ -137,7 +141,11 @@ func (s *Student) PostWithIdentifier(url string, formData map[string]string) (*h
 				Get(constants.JwchPrefix + redirectURL)
 
 			if errRedirected != nil {
-				return nil, errno.JwchNetworkError.WithErr(err)
+				// 仅二次仍触发 302 重定向才视为会话过期，其余归为网络错误并保留 errRedirected
+				if respRedirected != nil && respRedirected.StatusCode() == 302 {
+					return nil, errno.CookieError
+				}
+				return nil, errno.JwchNetworkError.WithErr(errRedirected)
 			}
 			return parseJwchResponse(respRedirected.Body())
 		}
