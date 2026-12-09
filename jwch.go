@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/west2-online/jwch/constants"
@@ -56,7 +57,8 @@ func NewStudent() *Student {
 
 	client := resty.New().
 		SetTransport(transport).
-		SetRedirectPolicy(resty.NoRedirectPolicy())
+		SetRedirectPolicy(resty.NoRedirectPolicy()).
+		SetTimeout(constants.DefaultTimeout)
 
 	return &Student{
 		client: client,
@@ -74,6 +76,12 @@ func (s *Student) WithLoginData(identifier string, cookies []*http.Cookie) *Stud
 func (s *Student) WithUser(id, password string) *Student {
 	s.ID = id
 	s.Password = password
+	return s
+}
+
+// WithTimeout 设置客户端请求超时时间
+func (s *Student) WithTimeout(timeout time.Duration) *Student {
+	s.client.SetTimeout(timeout)
 	return s
 }
 
@@ -117,9 +125,15 @@ func (s *Student) GetWithIdentifier(url string) (*html.Node, error) {
 				if respRedirected != nil && respRedirected.StatusCode() == 302 {
 					return nil, errno.CookieError
 				}
+				if errno.IsTimeout(errRedirected) {
+					return nil, errno.JwchTimeoutError.WithErr(errRedirected)
+				}
 				return nil, errno.JwchNetworkError.WithErr(errRedirected)
 			}
 			return parseJwchResponse(respRedirected.Body())
+		}
+		if errno.IsTimeout(err) {
+			return nil, errno.JwchTimeoutError.WithErr(err)
 		}
 		return nil, errno.JwchNetworkError.WithErr(err)
 	}
@@ -153,9 +167,15 @@ func (s *Student) PostWithIdentifier(url string, formData map[string]string) (*h
 				if respRedirected != nil && respRedirected.StatusCode() == 302 {
 					return nil, errno.CookieError
 				}
+				if errno.IsTimeout(errRedirected) {
+					return nil, errno.JwchTimeoutError.WithErr(errRedirected)
+				}
 				return nil, errno.JwchNetworkError.WithErr(errRedirected)
 			}
 			return parseJwchResponse(respRedirected.Body())
+		}
+		if errno.IsTimeout(err) {
+			return nil, errno.JwchTimeoutError.WithErr(err)
 		}
 		return nil, errno.JwchNetworkError.WithErr(err)
 	}

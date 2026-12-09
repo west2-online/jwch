@@ -30,4 +30,5 @@ const (
 	NotImplementErrorCode      = 10006 // 未实装
 	NeedEvaluationErrorCode    = 10007 // 需要测评
 	JwchNetworkErrorCode       = 10008 // 教务处网络异常
+	JwchTimeoutErrorCode       = 10009 // 教务处请求超时
 )

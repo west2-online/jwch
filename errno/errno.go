@@ -19,6 +19,7 @@ package errno
 import (
 	"errors"
 	"fmt"
+	"net"
 )
 
 type ErrNo struct {
@@ -47,12 +48,21 @@ func (e ErrNo) WithErr(err error) ErrNo {
 	return e
 }
 
+// IsTimeout reports whether err represents a request timeout.
+func IsTimeout(err error) bool {
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
 // ConvertErr convert error to ErrNo
 // in Default user ServiceErrorCode
 func ConvertErr(err error) ErrNo {
 	errno := ErrNo{}
 	if errors.As(err, &errno) {
 		return errno
+	}
+	if IsTimeout(err) {
+		return JwchTimeoutError.WithErr(err)
 	}
 
 	s := ServiceError

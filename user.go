@@ -50,6 +50,9 @@ func (s *Student) Login() error {
 	// 获取验证码图片
 	resp, err := s.NewRequest().Get("https://jwcjwxt2.fzu.edu.cn:82/plus/verifycode.asp")
 	if err != nil {
+		if errno.IsTimeout(err) {
+			return errno.JwchTimeoutError.WithErr(err)
+		}
 		return errno.HTTPQueryError.WithErr(err)
 	}
 
@@ -80,6 +83,9 @@ func (s *Student) Login() error {
 	if err == nil {
 		return errno.LoginCheckFailedError
 	}
+	if errno.IsTimeout(err) {
+		return errno.JwchTimeoutError.WithErr(err)
+	}
 
 	// 获取token，第一个是匹配的全部字符，第二个是我们需要的
 	token := regexp.MustCompile(`token=(.*?)&`).FindStringSubmatch(err.Error())
@@ -97,6 +103,9 @@ func (s *Student) Login() error {
 		"token": token[1],
 	}).Post(constants.SSOLoginURL)
 	if err != nil {
+		if errno.IsTimeout(err) {
+			return errno.JwchTimeoutError.WithErr(err)
+		}
 		return errno.HTTPQueryError.WithErr(err)
 	}
 
@@ -122,13 +131,19 @@ func (s *Student) Login() error {
 		"ssologin": "",
 	}).Get("https://jwcjwxt2.fzu.edu.cn:81/loginchk_xs.aspx")
 
-	// 保存这部分Cookie，这部分Cookie是用来后续鉴权的[ASP.NET_SessionId]
-	s.SetCookies(resp.RawResponse.Cookies())
-
 	// 这里是err == nil 因为禁止了重定向，正常登录是会出现异常的
 	if err == nil {
 		return errno.CookieError
 	}
+	if resp == nil || resp.RawResponse == nil {
+		if errno.IsTimeout(err) {
+			return errno.JwchTimeoutError.WithErr(err)
+		}
+		return errno.JwchNetworkError.WithErr(err)
+	}
+
+	// 保存这部分Cookie，这部分Cookie是用来后续鉴权的[ASP.NET_SessionId]
+	s.SetCookies(resp.RawResponse.Cookies())
 
 	data := regexp.MustCompile(`id=(.*?)&`).FindStringSubmatch(err.Error())
 

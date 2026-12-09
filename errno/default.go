@@ -32,6 +32,7 @@ var (
 	SSOLoginFailedError     = NewErrNo(AuthorizationFailedErrCode, "sso login failed")
 	EvaluationNotFoundError = NewErrNo(NeedEvaluationErrorCode, "evaluation not found")
 	JwchNetworkError        = NewErrNo(JwchNetworkErrorCode, "jwch network error")
+	JwchTimeoutError        = NewErrNo(JwchTimeoutErrorCode, "jwch request timeout")
 
 	// HTTP
 	HTTPQueryError = NewErrNo(HTTPQueryErrorCode, "HTTP query failed")
