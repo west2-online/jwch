@@ -36,7 +36,7 @@ var (
 
 var (
 	islogin = false
-	stu     = NewStudent().WithUser(username, password)
+	stu     = NewStudent().WithUser(username, password).WithTimeout(30 * time.Second)
 )
 
 // isCI returns true when running in a CI environment (e.g., GitHub Actions).
