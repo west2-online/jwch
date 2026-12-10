@@ -97,10 +97,10 @@ func (s *Student) getCultivatePlanWithPreciseMatch(info *StudentDetail, viewStat
 		"__VIEWSTATEGENERATOR":                viewStateGenerator,
 		"ctl00$njdpl":                         info.Grade,  // 年级
 		"ctl00$xymcdpl":                       collegeCode, // 学院名称
-		"ctl00$dldpl":                         "<-全部->",    // 大类
-		"ctl00$zymcdpl":                       "<-全部->",    // 专业代码
+		"ctl00$dldpl":                         "【全部】",      // 大类
+		"ctl00$zymcdpl":                       "【全部】",      // 专业代码
 		"ctl00$zylbdpl":                       "本专业",       // 修读类别：本专业/辅修
-		"ctl00$ContentPlaceHolder1$DDL_syxw":  "<-全部->",    // 授予学位
+		"ctl00$ContentPlaceHolder1$DDL_syxw":  "【全部】",      // 授予学位
 		"ctl00$ContentPlaceHolder1$BT_submit": "确定",
 	})
 	if err != nil {
@@ -142,33 +142,43 @@ func (s *Student) getCultivatePlanWithFallback(info *StudentDetail, viewStateMap
 		return "", err
 	}
 
-	viewStateGenerator := htmlquery.SelectAttr(htmlquery.FindOne(initialDoc, `//*[@id="__VIEWSTATEGENERATOR"]`), "value")
+	collegeSelect := htmlquery.FindOne(initialDoc, `//select[@id="xymcdpl"]`)
+	if collegeSelect == nil {
+		return "", fmt.Errorf("college select not found")
+	}
 
-	// 只选择年级，提交查询
-	res, err := s.PostWithIdentifier(constants.CultivatePlanURL,
-		map[string]string{
-			"__VIEWSTATE":                         viewStateMap["VIEWSTATE"],
-			"__EVENTVALIDATION":                   viewStateMap["EVENTVALIDATION"],
-			"__EVENTTARGET":                       "",
-			"__EVENTARGUMENT":                     "",
-			"__VIEWSTATEGENERATOR":                viewStateGenerator,
-			"ctl00$njdpl":                         info.Grade,
-			"ctl00$dldpl":                         "【全部】",
-			"ctl00$zymcdpl":                       "【全部】",
-			"ctl00$zylbdpl":                       "本专业",
-			"ctl00$ContentPlaceHolder1$DDL_syxw":  "【全部】",
-			"ctl00$ContentPlaceHolder1$BT_submit": "确定",
-		})
-	if err != nil {
-		return "", err
+	viewStateGenerator := htmlquery.SelectAttr(htmlquery.FindOne(initialDoc, `//*[@id="__VIEWSTATEGENERATOR"]`), "value")
+	form := map[string]string{
+		"__VIEWSTATE":                         viewStateMap["VIEWSTATE"],
+		"__EVENTVALIDATION":                   viewStateMap["EVENTVALIDATION"],
+		"__EVENTTARGET":                       "",
+		"__EVENTARGUMENT":                     "",
+		"__VIEWSTATEGENERATOR":                viewStateGenerator,
+		"ctl00$njdpl":                         info.Grade,
+		"ctl00$dldpl":                         "【全部】",
+		"ctl00$zymcdpl":                       "【全部】",
+		"ctl00$zylbdpl":                       "本专业",
+		"ctl00$ContentPlaceHolder1$DDL_syxw":  "【全部】",
+		"ctl00$ContentPlaceHolder1$BT_submit": "确定",
 	}
 	xpathExpr := fmt.Sprintf("//tr[td[matches(string(.), '^（.*?）%s$')]]/td/a[contains(@href, 'pyfa')]/@href", regexp.QuoteMeta(info.Major))
-	node := htmlquery.FindOne(res, xpathExpr)
-	if node == nil {
-		return "", fmt.Errorf("cultivate plan not found for major: %s", info.Major)
+
+	for _, option := range htmlquery.Find(collegeSelect, `.//option[not(@disabled)]`) {
+		collegeCode := strings.TrimSpace(htmlquery.SelectAttr(option, "value"))
+		form["ctl00$xymcdpl"] = collegeCode
+		res, err := s.PostWithIdentifier(constants.CultivatePlanURL, form)
+		if err != nil {
+			return "", err
+		}
+		node := htmlquery.FindOne(res, xpathExpr)
+		if node == nil {
+			continue
+		}
+
+		href := htmlquery.SelectAttr(node, "href")
+		path := strings.TrimPrefix(strings.TrimSuffix(href, "')"), "javascript:pop1('")
+		return constants.JwchPrefix + "/pyfa/pyjh/" + path, nil
 	}
 
-	url := htmlquery.SelectAttr(node, "href")
-	formatUrl := constants.JwchPrefix + "/pyfa/pyjh/" + strings.TrimPrefix(strings.TrimSuffix(url, "')"), "javascript:pop1('")
-	return formatUrl, nil
+	return "", fmt.Errorf("cultivate plan not found for major: %s", info.Major)
 }
