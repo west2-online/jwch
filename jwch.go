@@ -117,7 +117,6 @@ func (s *Student) GetWithIdentifier(url string) (*html.Node, error) {
 			// 再次访问重定向后的URL（兼容绝对 URL 和相对路径）
 			respRedirected, errRedirected := s.NewRequest().
 				SetHeader("Referer", constants.JwchReferer).
-				SetQueryParam("id", s.Identifier).
 				Get(resolveRedirectURL(redirectURL))
 
 			if errRedirected != nil {
@@ -158,7 +157,6 @@ func (s *Student) PostWithIdentifier(url string, formData map[string]string) (*h
 			// 再次访问重定向后的URL（兼容绝对 URL 和相对路径）
 			respRedirected, errRedirected := s.NewRequest().
 				SetHeader("Referer", constants.JwchReferer).
-				SetQueryParam("id", s.Identifier).
 				// 这里不确定应该Get还是Post，但目前Post Method没有会被评议卡的
 				Get(resolveRedirectURL(redirectURL))
 
